@@ -184,6 +184,7 @@ footer b{color:#fff}
       <li><a href="#route">Route</a></li>
       <li><a href="#robot">Robot</a></li>
       <li><a href="#brain">How it works</a></li>
+      <li><a href="#sim">Simulation</a></li>
       <li><a href="#results">Results</a></li>
       <li><a href="#cloud">Cloud</a></li>
       <li><a href="#team">Team</a></li>
@@ -234,8 +235,8 @@ footer b{color:#fff}
         <ol class="stops">
           <li><span class="n">D</span><b>Depot · Visitor Centre</b><span>The shuttle starts here, on the first white bar.</span></li>
           <li><span class="n">1</span><b>Majlis Tent</b><span>Stops, shows “MAJLIS TENT – WAIT”, waits 5 s.</span></li>
-          <li><span class="n cross">!</span><b>Pedestrian crossing</b><span>A person 5 cm or closer: pause 5 s, then continue.</span></li>
           <li><span class="n">2</span><b>Old Fort House</b><span>Stops again for 5 s, right after the curve.</span></li>
+          <li><span class="n cross">!</span><b>Pedestrian crossing</b><span>A person 5 cm or closer: pause 5 s, then continue.</span></li>
           <li><span class="n">D</span><b>Back to the Depot</b><span>Final stop. Lap complete.</span></li>
         </ol>
         <div class="lapbox">One lap with all three stops: <strong>≈ 64 s</strong><br>49 s of driving + 3 × 5 s of waiting</div>
@@ -324,6 +325,299 @@ footer b{color:#fff}
     </div>
   </div>
 </section>
+
+<section id="sim" class="dark">
+  <div class="wrap">
+    <span class="eyebrow">Try it yourself</span>
+    <h2>Shuttle simulation</h2>
+    <p class="lead">A top-down model of our track. The shuttle drives itself with the same logic as our code: 6 IR sensors, steering = 7 × position, a 5 s stop at every white bar, and a 5 s pause when something is 5 cm or closer. Put a person on the crossing and watch it stop.</p>
+
+    <div class="simgrid">
+      <div class="simstage">
+        <canvas id="simCanvas" width="1000" height="700" aria-label="Top-down simulation of the shuttle on the village track"></canvas>
+        <div class="simctl">
+          <button id="bPlay" class="sbtn main">▶ Start</button>
+          <button id="bPerson" class="sbtn">🚶 Person on crossing</button>
+          <button id="bReset" class="sbtn">↺ Reset</button>
+          <span class="speed">Speed
+            <button class="sbtn sp" data-s="1">1×</button>
+            <button class="sbtn sp on" data-s="3">3×</button>
+            <button class="sbtn sp" data-s="6">6×</button>
+          </span>
+          <label class="tog"><input type="checkbox" id="cSens" checked> show sensors</label>
+        </div>
+      </div>
+
+      <div class="simside">
+        <div class="lcd" aria-live="polite">
+          <div class="lcd-t">MC4.0 LINE FOLLOWER</div>
+          <div id="lState" class="lcd-s">READY</div>
+          <div id="lPos">Pos: 0.00</div>
+          <div id="lLR">L 0   R 0</div>
+          <div id="lUS">US: -- cm</div>
+          <div id="lCloud">Cloud: OK 0</div>
+        </div>
+
+        <div class="irrow" aria-label="IR sensor readings">
+          <span>L3</span><span>L2</span><span>L1</span><span>R1</span><span>R2</span><span>R3</span>
+        </div>
+        <div class="irrow vals" id="irVals">
+          <i></i><i></i><i></i><i></i><i></i><i></i>
+        </div>
+
+        <div class="fbx">
+          <div class="fbx-h">Firebase · /shuttle/live</div>
+          <pre id="fbJson">{ }</pre>
+        </div>
+
+        <div class="fbx">
+          <div class="fbx-h">Line position · last 20 s</div>
+          <canvas id="spark" width="360" height="90"></canvas>
+        </div>
+
+        <div class="laps"><div><b id="lapN">0</b><span>laps</span></div><div><b id="lapT">--</b><span>last lap (s)</span></div><div><b id="simT">0.0</b><span>time (s)</span></div></div>
+      </div>
+    </div>
+    <p class="simnote">Simplified model for illustration: same rules and settings as our v9 code (base speed 20 %, Kp 7, 5 cm limit, 5 s stops), drawn to scale on the 100 × 70 cm board.</p>
+  </div>
+</section>
+
+<style>
+#sim .simgrid{display:grid;grid-template-columns:1.65fr 1fr;gap:24px;margin-top:32px;align-items:start}
+#sim canvas#simCanvas{width:100%;height:auto;border-radius:16px;display:block;background:#E8DF52}
+.simctl{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+.sbtn{font:inherit;font-size:.92rem;font-weight:700;border:0;border-radius:10px;padding:9px 14px;background:#2E3236;color:#EDEBE6;cursor:pointer}
+.sbtn:hover{background:#3A3F44}
+.sbtn.main{background:var(--teal);color:#fff}
+.sbtn.sp{padding:7px 10px}
+.sbtn.sp.on{background:var(--board);color:var(--road)}
+.sbtn:disabled{opacity:.45;cursor:default}
+.speed{display:inline-flex;gap:6px;align-items:center;color:#BFC2C4;font-size:.9rem;margin-left:auto}
+.tog{color:#BFC2C4;font-size:.9rem;display:flex;gap:6px;align-items:center}
+.lcd{background:#000;border:6px solid #1FA8A0;border-radius:16px;padding:14px 16px;font-family:Consolas,Menlo,monospace;font-size:1rem;line-height:1.55;color:#fff}
+.lcd-t{color:#78BEFF;font-weight:700}
+.lcd-s{font-weight:700;font-size:1.15rem}
+#lUS{color:#FF78DC} #lCloud{color:#9BE29B} #lLR{color:#FFD166}
+.irrow{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin-top:12px;font-size:.78rem;color:#BFC2C4;text-align:center;font-weight:700}
+.irrow.vals{margin-top:4px}
+.irrow.vals i{height:26px;border-radius:6px;background:#000;border:1px solid #444;display:block;transition:background .05s}
+.irrow.vals i.w{background:#fff}
+.fbx{background:#24282B;border-radius:12px;margin-top:12px;overflow:hidden}
+.fbx-h{font-size:.78rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#F6A623;padding:8px 12px;background:#2E3236}
+.fbx pre{margin:0;padding:10px 12px;font-size:.82rem;color:#D7E3EA;font-family:Consolas,Menlo,monospace;white-space:pre-wrap}
+#spark{width:100%;height:auto;display:block;padding:6px 8px}
+.laps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}
+.laps div{background:#24282B;border-radius:12px;padding:10px;text-align:center}
+.laps b{display:block;font-size:1.5rem;color:var(--board)}
+.laps span{font-size:.78rem;color:#BFC2C4}
+.simnote{font-size:.85rem;color:#9DA1A4;margin-top:18px}
+@media (max-width:900px){#sim .simgrid{grid-template-columns:1fr}.speed{margin-left:0}}
+</style>
+
+<script>
+(function(){
+  // ---------- settings copied from the v9 code ----------
+  const BASE=20, MAXS=60, KP=7, NEAR=5.0, CONFIRM=2, MEASURE=0.12, PAUSE=5, IGNORE_US=1.5,
+        STATION_WAIT=5, BAR_LIMIT=3.0, BAR_IGNORE=2.5, SEARCH_T=1.5, SEARCH_SPD=25, LOOP=0.01;
+  const NAMES=['MAJLIS TENT','OLD FORT HOUSE','DEPOT'], CODES=['ST_TENT','ST_FORT','ST_DEPOT'];
+  // ---------- geometry (cm) ----------
+  const SC=10;                       // 10 px per cm on a 100 x 70 cm board
+  const ROAD=9.5, LINE=1.9, ROBOT_L=30, ROBOT_W=22, FRONT=12;   // sensor bar 12 cm ahead of centre
+  const CMS=0.19;                    // 1 % speed = 0.19 cm/s  (20 % -> 3.8 cm/s, as measured)
+  const TRACK=28;                    // effective wheel track (cm) incl. mecanum slip
+  const SENS=[-4.0,-2.4,-0.8,0.8,2.4,4.0], W=[-5,-3,-1,1,3,5];
+  const BARS=[{x:54,y:55},{x:37,y:55},{x:37,y:15}]; // depot, majlis, fort
+  const CROSS={x:55,y:15};
+
+  const cv=document.getElementById('simCanvas'), ctx=cv.getContext('2d');
+  const sp=document.getElementById('spark'), sctx=sp.getContext('2d');
+  const $=id=>document.getElementById(id);
+  let S, running=false, speed=3, showSens=true, last=performance.now();
+
+  function reset(){
+    S={x:54+FRONT,y:55,th:Math.PI,t:0,state:'READY',left:0,right:0,pos:0,lastPos:0,
+       whites:[0,0,0,0,0,0],barCount:0,barIgnore:BAR_IGNORE,pauseEnd:0,stEnd:0,depEnd:0,
+       usNext:0,usIgnore:0,near:0,us:-1,searchStart:null,person:null,uploads:0,nextUp:1,
+       hist:[],lapStart:0,laps:0,lastLap:null,label:'',fbObj:{}};
+    running=false; $('bPlay').textContent='▶ Start'; $('bPerson').disabled=false;
+    draw(); ui(true);
+  }
+
+  // distance from a point to the centre line of the stadium loop
+  function lineDist(x,y){
+    if(x>=35&&x<=65) return Math.min(Math.abs(y-15),Math.abs(y-55));
+    const cx=x<35?35:65; return Math.abs(Math.hypot(x-cx,y-35)-20);
+  }
+  function onBar(x,y){ return BARS.some(b=>Math.abs(x-b.x)<=1.0&&Math.abs(y-b.y)<=ROAD/2); }
+  function readsWhite(x,y){
+    if(onBar(x,y)) return 1;
+    const d=lineDist(x,y);
+    if(d<=LINE/2) return 1;        // white centre line
+    if(d<=ROAD/2) return 0;        // black road
+    return 1;                      // yellow board reads like white
+  }
+  function sensors(){
+    const hx=Math.cos(S.th),hy=Math.sin(S.th),rx=-hy,ry=hx;
+    const fx=S.x+hx*FRONT,fy=S.y+hy*FRONT;
+    return SENS.map(o=>readsWhite(fx+rx*o,fy+ry*o));
+  }
+  // patch-nearest: group neighbouring white channels, keep the patch closest to the last position
+  function linePos(w){
+    const patches=[];let cur=null;
+    for(let i=0;i<6;i++){ if(w[i]){ if(!cur){cur=[];patches.push(cur);} cur.push(i);} else cur=null; }
+    if(!patches.length) return null;
+    let best=null,bd=1e9;
+    for(const p of patches){ const pos=p.reduce((a,i)=>a+W[i],0)/p.length; const d=Math.abs(pos-S.lastPos); if(d<bd){bd=d;best=pos;} }
+    return best;
+  }
+  function ultrasonic(){
+    if(!S.person) return -1;
+    const hx=Math.cos(S.th),hy=Math.sin(S.th);
+    const fx=S.x+hx*FRONT,fy=S.y+hy*FRONT;
+    const dx=S.person.x-fx,dy=S.person.y-fy;
+    const along=dx*hx+dy*hy, lat=Math.abs(dx*hy-dy*hx);
+    if(along>0&&lat<4) return Math.max(along-1.5,0.5);
+    return -1;
+  }
+  function log(state){ S.label=state; }
+
+  function step(){
+    S.t+=LOOP; const t=S.t;
+    S.whites=sensors();
+    // ultrasonic every 120 ms
+    if(t>=S.usNext){ S.usNext=t+MEASURE; S.us=ultrasonic();
+      if(t>=S.usIgnore && S.state!=='PAUSE' && S.state!=='STATION'){
+        if(S.us>0&&S.us<=NEAR){ S.near++; } else S.near=0;
+      } }
+    // person walks away 3 s into the pause
+    if(S.person&&S.state==='PAUSE'&&t>S.pauseEnd-2){ S.person.y-=0.12; if(S.person.y<4){S.person=null;$('bPerson').disabled=false;} }
+
+    let L=0,R=0;
+    if(S.state==='PAUSE'){ if(t>=S.pauseEnd){ S.state='CONTINUE'; S.usIgnore=t+IGNORE_US; S.near=0; } }
+    else if(S.state==='STATION'){ if(t>=S.stEnd){ S.state='DEPART'; S.depEnd=t+0.8; } }
+    else if(S.state==='DEPART'){ L=R=BASE; if(t>=S.depEnd){ S.state='FOLLOW'; S.barIgnore=t+BAR_IGNORE; } }
+    else if(S.state==='LOST'){ L=R=0; }
+    else {
+      const nW=S.whites.reduce((a,b)=>a+b,0);
+      if(S.near>=CONFIRM){ S.state='PAUSE'; S.pauseEnd=t+PAUSE; S.near=0; }
+      else if(nW>=5 && t>=S.barIgnore && Math.abs(S.lastPos)<=BAR_LIMIT){
+        const k=S.barCount%3; S.barCount++; S.state='STATION'; S.stEnd=t+STATION_WAIT; S.stName=NAMES[k]; S.stCode=CODES[k];
+        if(k===2){ S.laps++; S.lastLap=(t-S.lapStart); S.lapStart=t; }
+      } else {
+        const pos=(nW>=5&&t>=S.barIgnore)?null:linePos(S.whites);
+        if(pos!==null){ S.pos=pos; S.lastPos=pos; S.searchStart=null; S.state=(S.state==='CONTINUE'&&t<S.usIgnore)?'CONTINUE':'FOLLOW';
+          const c=KP*pos; L=Math.max(-MAXS,Math.min(MAXS,BASE+c)); R=Math.max(-MAXS,Math.min(MAXS,BASE-c));
+        } else {
+          if(S.searchStart===null) S.searchStart=t;
+          if(t-S.searchStart>SEARCH_T){ S.state='LOST'; }
+          else { S.state='SEARCH'; const s=S.lastPos>=0?1:-1; L=SEARCH_SPD*s; R=-SEARCH_SPD*s; }
+        }
+      }
+    }
+    S.left=L; S.right=R;
+    const vl=L*CMS, vr=R*CMS, v=(vl+vr)/2, w=(vl-vr)/TRACK;
+    S.th+=w*LOOP; S.x+=v*Math.cos(S.th)*LOOP; S.y+=v*Math.sin(S.th)*LOOP;
+    if(S.t>=S.nextUp){ S.nextUp+=1; S.uploads++; S.fbObj={state:stateText(),pos:+S.pos.toFixed(2),left:Math.round(L),right:Math.round(R),dist_cm:S.us>0?+S.us.toFixed(1):-1,t:Math.round(S.t*1000),uploads_ok:S.uploads}; }
+    if(Math.round(S.t*100)%10===0){ S.hist.push([S.t,S.pos]); while(S.hist.length&&S.hist[0][0]<S.t-20) S.hist.shift(); }
+  }
+  function stateText(){
+    if(S.state==='STATION') return S.stName+' - WAIT';
+    if(S.state==='PAUSE') return 'OBJECT - PAUSE 5s';
+    if(S.state==='DEPART') return 'DEPART';
+    if(S.state==='LOST') return 'LINE LOST';
+    if(S.state==='SEARCH') return 'SEARCH';
+    if(S.state==='CONTINUE') return 'CONTINUE';
+    if(S.state==='READY') return 'READY';
+    return S.pos>0.5?'TURN RIGHT':S.pos<-0.5?'TURN LEFT':'FORWARD';
+  }
+  function stateColour(tx){
+    if(tx.includes('WAIT')) return '#FFD166';
+    if(tx.includes('PAUSE')) return '#FF5A5A';
+    if(tx==='LINE LOST') return '#FF5A5A';
+    if(tx==='SEARCH') return '#F6A623';
+    if(tx.startsWith('TURN')) return '#78BEFF';
+    return '#7CF29A';
+  }
+
+  // ---------- drawing ----------
+  function P(x){return x*SC;}
+  function draw(){
+    ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height);
+    ctx.fillStyle='#E8DF52'; ctx.fillRect(0,0,cv.width,cv.height);
+    // props
+    const palm=(x,y)=>{ctx.fillStyle='#2F8F46';for(let i=0;i<5;i++){ctx.beginPath();ctx.ellipse(P(x)+Math.cos(i*1.26)*14,P(y)+Math.sin(i*1.26)*14,14,6,i*1.26,0,7);ctx.fill();}ctx.fillStyle='#6B4A2B';ctx.beginPath();ctx.arc(P(x),P(y),5,0,7);ctx.fill();};
+    ctx.fillStyle='#B07A4A';ctx.fillRect(P(3),P(3),P(11),P(9));ctx.fillStyle='#8A5A30';ctx.fillRect(P(3),P(3),P(11),P(2));
+    ctx.fillStyle='#A3262A';ctx.fillRect(P(3),P(58),P(11),P(9));ctx.fillStyle='#fff';for(let i=0;i<4;i++)ctx.fillRect(P(4+i*2.6),P(61),P(1.4),P(1.4));
+    ctx.fillStyle='#8B5E34';ctx.beginPath();ctx.arc(P(50),P(35),P(5),0,7);ctx.fill();
+    palm(20,6);palm(93,6);palm(93,63);palm(82,35);palm(18,35);palm(62,28);
+    // road and line
+    const loop=()=>{ctx.beginPath();ctx.moveTo(P(35),P(15));ctx.lineTo(P(65),P(15));ctx.arc(P(65),P(35),P(20),-Math.PI/2,Math.PI/2);ctx.lineTo(P(35),P(55));ctx.arc(P(35),P(35),P(20),Math.PI/2,3*Math.PI/2);ctx.closePath();};
+    ctx.lineJoin='round';
+    ctx.strokeStyle='#151617';ctx.lineWidth=P(ROAD);loop();ctx.stroke();
+    ctx.strokeStyle='#fff';ctx.lineWidth=P(LINE);loop();ctx.stroke();
+    ctx.fillStyle='#fff';BARS.forEach(b=>ctx.fillRect(P(b.x-1),P(b.y-ROAD/2),P(2),P(ROAD)));
+    // crossing zone
+    ctx.setLineDash([8,6]);ctx.strokeStyle='#C8642A';ctx.lineWidth=2;ctx.strokeRect(P(50),P(15-ROAD/2-1),P(10),P(ROAD+2));ctx.setLineDash([]);
+    // labels
+    ctx.font='bold 17px system-ui,Segoe UI,Arial';ctx.textAlign='center';
+    const tag=(t,x,y,c)=>{ctx.fillStyle=c||'#1E2225';ctx.fillText(t,P(x),P(y));};
+    tag('DEPOT',54,64.5);tag('MAJLIS TENT',37,64.5);tag('OLD FORT HOUSE',37,6.2);tag('CROSSING',55,6.2,'#C8642A');
+    // person
+    if(S.person){const x=P(S.person.x),y=P(S.person.y);ctx.fillStyle='#2F5C9A';ctx.beginPath();ctx.arc(x,y,P(1.5),0,7);ctx.fill();ctx.fillStyle='#F2C9A0';ctx.beginPath();ctx.arc(x,y,P(0.8),0,7);ctx.fill();}
+    // robot
+    ctx.save();ctx.translate(P(S.x),P(S.y));ctx.rotate(S.th);
+    ctx.globalAlpha=.85;
+    ctx.fillStyle='#22262A';ctx.fillRect(P(-ROBOT_L/2+2),P(-ROBOT_W/2),P(ROBOT_L-4),P(ROBOT_W));
+    ctx.fillStyle='#111';[[-11,-12.5],[-11,9.5],[8,-12.5],[8,9.5]].forEach(([a,b])=>ctx.fillRect(P(a),P(b),P(6),P(3)));
+    ctx.fillStyle='#1FA8A0';ctx.fillRect(P(-5),P(-5),P(10),P(10));
+    ctx.fillStyle=stateColour(stateText());ctx.fillRect(P(-3.6),P(-3.6),P(7.2),P(7.2));
+    ctx.fillStyle='#1FA8A0';ctx.fillRect(P(FRONT-1.2),P(-5),P(2.4),P(10)); // sensor bar
+    ctx.fillStyle='#333';ctx.fillRect(P(13.5),P(-3.5),P(1.5),P(7));          // ultrasonic
+    ctx.globalAlpha=1;
+    if(showSens){ SENS.forEach((o,i)=>{ctx.fillStyle=S.whites[i]?'#FFFFFF':'#000000';ctx.strokeStyle='#FF4FD8';ctx.lineWidth=2;ctx.beginPath();ctx.arc(P(FRONT),P(o),5.5,0,7);ctx.fill();ctx.stroke();}); }
+    if(S.us>0&&S.us<20){ctx.strokeStyle='rgba(255,120,220,.8)';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(P(15),0);ctx.lineTo(P(15+S.us),0);ctx.stroke();}
+    ctx.restore();
+    // banner
+    const tx=stateText();
+    if(S.state==='STATION'||S.state==='PAUSE'){
+      ctx.fillStyle='rgba(0,0,0,.72)';ctx.fillRect(P(30),P(30),P(40),P(10));
+      ctx.fillStyle=stateColour(tx);ctx.font='bold 26px system-ui,Segoe UI,Arial';ctx.fillText(tx,P(50),P(35)+4);
+      ctx.fillStyle='#fff';ctx.font='15px system-ui,Segoe UI,Arial';
+      const left=(S.state==='STATION'?S.stEnd:S.pauseEnd)-S.t;ctx.fillText('waiting '+Math.max(0,left).toFixed(1)+' s',P(50),P(38.5));
+    }
+  }
+  function ui(force){
+    const tx=stateText();
+    $('lState').textContent=tx;$('lState').style.color=stateColour(tx);
+    $('lPos').textContent='Pos: '+S.pos.toFixed(2);
+    $('lLR').textContent='L '+Math.round(S.left)+'   R '+Math.round(S.right);
+    $('lUS').textContent='US: '+(S.us>0?S.us.toFixed(1)+' cm':'-- cm')+'  (stop ≤ 5)';
+    $('lCloud').textContent='Cloud: OK '+S.uploads;
+    [...document.querySelectorAll('#irVals i')].forEach((el,i)=>el.classList.toggle('w',!!S.whites[i]));
+    $('fbJson').textContent=JSON.stringify(S.fbObj,null,1).replace(/[{}]/g,'').trim()||'waiting for first upload…';
+    $('lapN').textContent=S.laps;$('lapT').textContent=S.lastLap?S.lastLap.toFixed(1):'--';$('simT').textContent=S.t.toFixed(1);
+    // sparkline
+    const w=sp.width,h=sp.height;sctx.clearRect(0,0,w,h);
+    sctx.strokeStyle='#3A3F44';sctx.beginPath();sctx.moveTo(0,h/2);sctx.lineTo(w,h/2);sctx.stroke();
+    sctx.fillStyle='#9DA1A4';sctx.font='11px system-ui';sctx.fillText('right',2,12);sctx.fillText('left',2,h-4);
+    for(let i=1;i<S.hist.length;i++){const [t0,p0]=S.hist[i-1],[t1,p1]=S.hist[i];
+      const X=t=>w-(S.t-t)/20*w, Y=p=>h/2-p/5*(h/2-6);
+      sctx.strokeStyle=(p1>1)?'#E07B2E':'#5B8BD0';sctx.lineWidth=2;sctx.beginPath();sctx.moveTo(X(t0),Y(p0));sctx.lineTo(X(t1),Y(p1));sctx.stroke();}
+  }
+  function frame(now){
+    const dt=Math.min(0.05,(now-last)/1000);last=now;
+    if(running){ let n=Math.round(dt*speed/LOOP); while(n-->0) step(); }
+    draw();ui();requestAnimationFrame(frame);
+  }
+  $('bPlay').onclick=()=>{ if(S.state==='LOST'){reset();} running=!running; if(running&&S.state==='READY'){S.state='FOLLOW';} $('bPlay').textContent=running?'❚❚ Pause':'▶ Start'; };
+  $('bReset').onclick=reset;
+  $('bPerson').onclick=()=>{ if(!S.person){ S.person={x:CROSS.x,y:CROSS.y}; $('bPerson').disabled=true; } };
+  document.querySelectorAll('.sbtn.sp').forEach(b=>b.onclick=()=>{speed=+b.dataset.s;document.querySelectorAll('.sbtn.sp').forEach(x=>x.classList.toggle('on',x===b));});
+  $('cSens').onchange=e=>showSens=e.target.checked;
+  window.__sim={run:n=>{while(n-->0)step();},S:()=>S,go:()=>{S.state='FOLLOW';},person:()=>{S.person={x:CROSS.x,y:CROSS.y};},txt:()=>stateText()};
+  reset(); requestAnimationFrame(frame);
+})();
+</script>
 
 <section id="calibration">
   <div class="wrap">
